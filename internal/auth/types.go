@@ -28,7 +28,7 @@ type Result struct {
 	Status        string      `json:"status"`
 	AccessToken   string      `json:"access_token,omitempty"`
 	RefreshToken  string      `json:"refresh_token,omitempty"`
-	ExpiresIn     int64       `json:"expires_in,omitempty"`
+	ExpiresIn     int64       `json:"expires_in,omitzero"`
 	TokenType     string      `json:"token_type,omitempty"`
 	User          *users.User `json:"user,omitempty"`
 	ChallengeType string      `json:"challenge_type,omitempty"`

@@ -5,7 +5,8 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/google/uuid"
+	"uuid"
+
 	"github.com/imabg/authx/internal/app"
 	"github.com/imabg/authx/internal/httpx"
 	"github.com/imabg/authx/internal/users"
@@ -52,11 +53,12 @@ func (srv *Server) requireUser(next http.Handler) http.Handler {
 			return
 		}
 		header := r.Header.Get("Authorization")
-		if !strings.HasPrefix(strings.ToLower(header), "bearer ") {
+		const bearer = "bearer "
+		if _, ok := strings.CutPrefix(strings.ToLower(header), bearer); !ok {
 			httpx.WriteError(w, http.StatusUnauthorized, "unauthorized", "missing bearer token")
 			return
 		}
-		raw := strings.TrimSpace(header[7:])
+		raw := strings.TrimSpace(header[len(bearer):])
 		claims, err := srv.tokens.ParseAccess(raw)
 		if err != nil {
 			httpx.WriteError(w, http.StatusUnauthorized, "invalid_token", "invalid access token")

@@ -85,11 +85,12 @@ func (b *aesBox) Decrypt(ciphertext string) (string, error) {
 	if ciphertext == "" {
 		return "", nil
 	}
-	if !IsEncrypted(ciphertext) {
+	rawCipher, ok := strings.CutPrefix(ciphertext, prefix)
+	if !ok {
 		// Legacy plaintext rows (pre-encryption) remain usable until next save.
 		return ciphertext, nil
 	}
-	raw, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(ciphertext, prefix))
+	raw, err := base64.StdEncoding.DecodeString(rawCipher)
 	if err != nil {
 		return "", fmt.Errorf("decrypt secret: %w", err)
 	}

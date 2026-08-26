@@ -2,37 +2,31 @@ package server
 
 import (
 	"net/http"
-
-	"github.com/gorilla/mux"
 )
 
-func (srv *Server) publicRoute(r *mux.Router) {
-	auth := r.NewRoute().Subrouter()
-	auth.Use(srv.requireApplication)
-	auth.HandleFunc("/auth", srv.handleAuthenticate).Methods(http.MethodPost)
-	auth.HandleFunc("/auth/refresh", srv.handleRefresh).Methods(http.MethodPost)
-	auth.HandleFunc("/auth/logout", srv.handleLogout).Methods(http.MethodPost)
+func (srv *Server) publicRoute(mux *http.ServeMux) {
+	mux.Handle("POST /api/v1/auth", srv.requireApplication(http.HandlerFunc(srv.handleAuthenticate)))
+	mux.Handle("POST /api/v1/auth/refresh", srv.requireApplication(http.HandlerFunc(srv.handleRefresh)))
+	mux.Handle("POST /api/v1/auth/logout", srv.requireApplication(http.HandlerFunc(srv.handleLogout)))
 }
 
-func (srv *Server) privateRoute(r *mux.Router) {
-	me := r.NewRoute().Subrouter()
-	me.Use(srv.requireApplication)
-	me.Use(srv.requireUser)
-	me.HandleFunc("/me", srv.handleMe).Methods(http.MethodGet)
-	me.HandleFunc("/me", srv.handleUpdateMe).Methods(http.MethodPatch)
+func (srv *Server) privateRoute(mux *http.ServeMux) {
+	mux.Handle("GET /api/v1/me", srv.requireApplication(srv.requireUser(http.HandlerFunc(srv.handleMe))))
+	mux.Handle("PATCH /api/v1/me", srv.requireApplication(srv.requireUser(http.HandlerFunc(srv.handleUpdateMe))))
 }
 
-func (srv *Server) adminRoute(r *mux.Router) {
-	admin := r.PathPrefix("/admin").Subrouter()
-	admin.Use(srv.requireAdmin)
-	admin.HandleFunc("/applications", srv.handleCreateApplication).Methods(http.MethodPost)
-	admin.HandleFunc("/applications/{id}", srv.handleGetApplication).Methods(http.MethodGet)
-	admin.HandleFunc("/applications/{id}", srv.handleUpdateApplication).Methods(http.MethodPatch)
-	admin.HandleFunc("/applications/{id}/smtp-configs", srv.handleListSMTPConfigs).Methods(http.MethodGet)
-	admin.HandleFunc("/applications/{id}/smtp-configs", srv.handleCreateSMTPConfig).Methods(http.MethodPost)
-	admin.HandleFunc("/applications/{id}/smtp-configs/{sid}", srv.handleGetSMTPConfig).Methods(http.MethodGet)
-	admin.HandleFunc("/applications/{id}/smtp-configs/{sid}", srv.handleUpdateSMTPConfig).Methods(http.MethodPatch)
-	admin.HandleFunc("/applications/{id}/smtp-configs/{sid}", srv.handleDeleteSMTPConfig).Methods(http.MethodDelete)
-	admin.HandleFunc("/applications/{id}/smtp-configs/{sid}/activate", srv.handleActivateSMTPConfig).Methods(http.MethodPost)
-	admin.HandleFunc("/users/{id}", srv.handleAdminUpdateUser).Methods(http.MethodPatch)
+func (srv *Server) adminRoute(mux *http.ServeMux) {
+	admin := func(h http.HandlerFunc) http.Handler {
+		return srv.requireAdmin(h)
+	}
+	mux.Handle("POST /api/v1/admin/applications", admin(srv.handleCreateApplication))
+	mux.Handle("GET /api/v1/admin/applications/{id}", admin(srv.handleGetApplication))
+	mux.Handle("PATCH /api/v1/admin/applications/{id}", admin(srv.handleUpdateApplication))
+	mux.Handle("GET /api/v1/admin/applications/{id}/smtp-configs", admin(srv.handleListSMTPConfigs))
+	mux.Handle("POST /api/v1/admin/applications/{id}/smtp-configs", admin(srv.handleCreateSMTPConfig))
+	mux.Handle("GET /api/v1/admin/applications/{id}/smtp-configs/{sid}", admin(srv.handleGetSMTPConfig))
+	mux.Handle("PATCH /api/v1/admin/applications/{id}/smtp-configs/{sid}", admin(srv.handleUpdateSMTPConfig))
+	mux.Handle("DELETE /api/v1/admin/applications/{id}/smtp-configs/{sid}", admin(srv.handleDeleteSMTPConfig))
+	mux.Handle("POST /api/v1/admin/applications/{id}/smtp-configs/{sid}/activate", admin(srv.handleActivateSMTPConfig))
+	mux.Handle("PATCH /api/v1/admin/users/{id}", admin(srv.handleAdminUpdateUser))
 }

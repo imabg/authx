@@ -3,9 +3,9 @@ package token
 import (
 	"context"
 
-	"github.com/google/uuid"
 	"github.com/imabg/authx/internal/app"
 	"github.com/imabg/authx/internal/users"
+	"uuid"
 )
 
 //go:generate mockgen -destination=mock/token_mock.go -package=mock -mock_names=IService=MockTokenService github.com/imabg/authx/internal/token IService

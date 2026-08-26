@@ -7,10 +7,10 @@ import (
 	"encoding/json"
 	"strings"
 
-	"github.com/google/uuid"
 	"github.com/imabg/authx/internal/hasher"
 	"github.com/imabg/authx/internal/mail"
 	"github.com/imabg/authx/internal/secret"
+	"uuid"
 )
 
 type Service struct {

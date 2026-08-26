@@ -3,7 +3,9 @@ package db
 import (
 	"context"
 
+	"github.com/imabg/authx/internal/pgxuuid"
 	"github.com/imabg/authx/pkg/config"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"go.uber.org/zap"
 )
@@ -13,7 +15,16 @@ type DB struct {
 }
 
 func Setup(ctx context.Context, config config.ApplicationConfig) (*DB, error) {
-	pool, err := pgxpool.New(ctx, config.Database.URI)
+	cfg, err := pgxpool.ParseConfig(config.Database.URI)
+	if err != nil {
+		zap.L().Error("Error while parsing postgres config", zap.Error(err))
+		return nil, err
+	}
+	cfg.AfterConnect = func(ctx context.Context, conn *pgx.Conn) error {
+		pgxuuid.Register(conn.TypeMap())
+		return nil
+	}
+	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
 		zap.L().Error("Error while connecting to postgres", zap.Error(err))
 		return nil, err

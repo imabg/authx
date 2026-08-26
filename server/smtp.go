@@ -3,9 +3,8 @@ package server
 import (
 	"errors"
 	"net/http"
+	"uuid"
 
-	"github.com/google/uuid"
-	"github.com/gorilla/mux"
 	"github.com/imabg/authx/internal/app"
 	"github.com/imabg/authx/internal/httpx"
 	"github.com/imabg/authx/internal/validate"
@@ -103,10 +102,10 @@ func (srv *Server) handleDeleteSMTPConfig(w http.ResponseWriter, r *http.Request
 }
 
 func parseApplicationID(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {
-	id, err := uuid.Parse(mux.Vars(r)["id"])
+	id, err := uuid.Parse(r.PathValue("id"))
 	if err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, "validation_error", "invalid application id")
-		return uuid.Nil, false
+		return uuid.Nil(), false
 	}
 	return id, true
 }
@@ -114,12 +113,12 @@ func parseApplicationID(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool
 func parseSMTPConfigIDs(w http.ResponseWriter, r *http.Request) (uuid.UUID, uuid.UUID, bool) {
 	applicationID, ok := parseApplicationID(w, r)
 	if !ok {
-		return uuid.Nil, uuid.Nil, false
+		return uuid.Nil(), uuid.Nil(), false
 	}
-	configID, err := uuid.Parse(mux.Vars(r)["sid"])
+	configID, err := uuid.Parse(r.PathValue("sid"))
 	if err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, "validation_error", "invalid smtp config id")
-		return uuid.Nil, uuid.Nil, false
+		return uuid.Nil(), uuid.Nil(), false
 	}
 	return applicationID, configID, true
 }

@@ -4,11 +4,11 @@ import (
 	"context"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/imabg/authx/internal/app"
 	"github.com/imabg/authx/internal/users"
 	"github.com/imabg/authx/pkg/config"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"uuid"
 )
 
 type Pair struct {

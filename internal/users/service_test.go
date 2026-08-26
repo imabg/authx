@@ -6,14 +6,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/google/uuid"
 	"github.com/imabg/authx/internal/users"
 	"github.com/imabg/authx/internal/users/mock"
 	"go.uber.org/mock/gomock"
+	"uuid"
 )
 
 func TestServiceUpdateProfile(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	id := uuid.MustParse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
 	existing := users.User{ID: id, FirstName: "Ada", LastName: "Lovelace", Status: users.StatusActive}
 	first := "Grace"
@@ -41,7 +41,7 @@ func TestServiceUpdateProfile(t *testing.T) {
 }
 
 func TestServiceUpdateProfileNotFound(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	id := uuid.MustParse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb")
 	first := "Grace"
 
@@ -57,7 +57,7 @@ func TestServiceUpdateProfileNotFound(t *testing.T) {
 }
 
 func TestServiceUpdateProfileValidation(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	id := uuid.MustParse("cccccccc-cccc-cccc-cccc-cccccccccccc")
 	existing := users.User{ID: id, FirstName: "Ada"}
 	tooLong := strings.Repeat("a", users.MaxFirstNameLen+1)
@@ -74,7 +74,7 @@ func TestServiceUpdateProfileValidation(t *testing.T) {
 }
 
 func TestServiceGetByID(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	id := uuid.MustParse("dddddddd-dddd-dddd-dddd-dddddddddddd")
 	existing := users.User{ID: id, Email: "ada@example.com"}
 

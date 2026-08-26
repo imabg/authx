@@ -1,18 +1,17 @@
 package challenge_test
 
 import (
-	"context"
 	"errors"
 	"testing"
 
-	"github.com/google/uuid"
 	"github.com/imabg/authx/internal/challenge"
 	"github.com/imabg/authx/internal/challenge/mock"
 	"go.uber.org/mock/gomock"
+	"uuid"
 )
 
 func TestServiceVerifyOTP(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	appID := uuid.MustParse("11111111-1111-1111-1111-111111111111")
 	chID := uuid.MustParse("33333333-3333-3333-3333-333333333333")
 	email := "user@example.com"
@@ -89,7 +88,7 @@ func TestServiceVerifyOTP(t *testing.T) {
 }
 
 func TestServiceConsumeMagicLink(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	appID := uuid.MustParse("11111111-1111-1111-1111-111111111111")
 	chID := uuid.MustParse("44444444-4444-4444-4444-444444444444")
 	tokenValue := "magic-token"

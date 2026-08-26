@@ -7,13 +7,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/google/uuid"
 	"github.com/imabg/authx/internal/app"
 	appmock "github.com/imabg/authx/internal/app/mock"
 	"github.com/imabg/authx/internal/users"
 	usersmock "github.com/imabg/authx/internal/users/mock"
 	"github.com/imabg/authx/pkg/config"
 	"go.uber.org/mock/gomock"
+	"uuid"
 )
 
 func TestHandleUpdateApplication(t *testing.T) {

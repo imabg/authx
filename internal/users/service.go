@@ -3,7 +3,7 @@ package users
 import (
 	"context"
 
-	"github.com/google/uuid"
+	"uuid"
 )
 
 type Service struct {

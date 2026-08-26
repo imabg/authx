@@ -18,13 +18,11 @@ func LooksLikeEmail(email string) bool {
 	if !strings.EqualFold(addr.Address, email) {
 		return false
 	}
-	at := strings.LastIndex(addr.Address, "@")
-	if at <= 0 || at == len(addr.Address)-1 {
+	local, domain, ok := strings.CutLast(addr.Address, "@")
+	if !ok || local == "" || domain == "" {
 		return false
 	}
-	local := addr.Address[:at]
-	domain := addr.Address[at+1:]
-	if local == "" || strings.ContainsAny(local, " \t\r\n") {
+	if strings.ContainsAny(local, " \t\r\n") {
 		return false
 	}
 	return strings.Contains(domain, ".") && !strings.ContainsAny(domain, " \t\r\n")

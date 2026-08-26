@@ -1,6 +1,7 @@
 package mail
 
 import (
+	"cmp"
 	"context"
 	"crypto/tls"
 	"fmt"
@@ -26,10 +27,7 @@ func (s *SMTPSender) Send(ctx context.Context, cfg Config, msg Message) error {
 	if host == "" {
 		return fmt.Errorf("smtp host is not configured")
 	}
-	port := cfg.SMTP.Port
-	if port == 0 {
-		port = 587
-	}
+	port := cmp.Or(cfg.SMTP.Port, 587)
 	from := strings.TrimSpace(cfg.FromEmail)
 	if from == "" {
 		return fmt.Errorf("smtp from_email is not configured")

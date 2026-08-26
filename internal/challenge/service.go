@@ -10,7 +10,7 @@ import (
 	"math/big"
 	"time"
 
-	"github.com/google/uuid"
+	"uuid"
 )
 
 type Service struct {
@@ -118,7 +118,7 @@ func randomDigits(n int) (string, error) {
 	}
 	max := big.NewInt(10)
 	out := make([]byte, n)
-	for i := 0; i < n; i++ {
+	for i := range n {
 		d, err := rand.Int(rand.Reader, max)
 		if err != nil {
 			return "", err

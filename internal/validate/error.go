@@ -30,16 +30,13 @@ type FieldError struct {
 }
 
 func validationErrors(err error) (validator.ValidationErrors, reflect.Type, bool) {
-	var wrapped *structError
-	if errors.As(err, &wrapped) {
-		var verrs validator.ValidationErrors
-		if errors.As(wrapped.err, &verrs) {
+	if wrapped, ok := errors.AsType[*structError](err); ok {
+		if verrs, ok := errors.AsType[validator.ValidationErrors](wrapped.err); ok {
 			return verrs, wrapped.root, true
 		}
 		return nil, wrapped.root, false
 	}
-	var verrs validator.ValidationErrors
-	if errors.As(err, &verrs) {
+	if verrs, ok := errors.AsType[validator.ValidationErrors](err); ok {
 		return verrs, nil, true
 	}
 	return nil, nil, false
@@ -89,7 +86,7 @@ func structNamespaceToJSON(fe validator.FieldError, root reflect.Type) string {
 		if !ok {
 			return fe.Field()
 		}
-		name := strings.SplitN(sf.Tag.Get("json"), ",", 2)[0]
+		name, _, _ := strings.Cut(sf.Tag.Get("json"), ",")
 		if name == "" || name == "-" {
 			name = parts[i]
 		}

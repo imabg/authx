@@ -114,11 +114,11 @@ func sendLogFields(ctx context.Context, cfg Config, msg Message) []zap.Field {
 
 func recipientDomain(to string) string {
 	to = strings.ToLower(strings.TrimSpace(to))
-	at := strings.LastIndex(to, "@")
-	if at <= 0 || at == len(to)-1 {
+	local, domain, ok := strings.CutLast(to, "@")
+	if !ok || local == "" || domain == "" {
 		return ""
 	}
-	return to[at+1:]
+	return domain
 }
 
 type LogMailer struct {

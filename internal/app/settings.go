@@ -3,6 +3,7 @@ package app
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -175,8 +176,12 @@ func NormalizeBlockedDomains(domains []string) ([]string, error) {
 	seen := make(map[string]struct{}, len(domains))
 	for _, raw := range domains {
 		domain := strings.ToLower(strings.TrimSpace(raw))
-		domain = strings.TrimPrefix(domain, ".")
-		domain = strings.TrimSuffix(domain, ".")
+		if trimmed, ok := strings.CutPrefix(domain, "."); ok {
+			domain = trimmed
+		}
+		if trimmed, ok := strings.CutSuffix(domain, "."); ok {
+			domain = trimmed
+		}
 		if domain == "" {
 			return nil, fmt.Errorf("blocked_domains entries must not be empty")
 		}
@@ -227,11 +232,11 @@ func validBlockedDomain(domain string) bool {
 
 func EmailDomain(email string) string {
 	email = strings.ToLower(strings.TrimSpace(email))
-	at := strings.LastIndex(email, "@")
-	if at <= 0 || at == len(email)-1 {
+	local, domain, ok := strings.CutLast(email, "@")
+	if !ok || local == "" || domain == "" {
 		return ""
 	}
-	return email[at+1:]
+	return domain
 }
 
 func (s Settings) EmailDomainBlocked(email string) bool {
@@ -239,12 +244,7 @@ func (s Settings) EmailDomainBlocked(email string) bool {
 	if domain == "" {
 		return false
 	}
-	for _, blocked := range s.BlockedDomains {
-		if domain == blocked {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(s.BlockedDomains, domain)
 }
 
 func ValidateSettings(settings Settings) error {

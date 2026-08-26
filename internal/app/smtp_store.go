@@ -5,10 +5,10 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/google/uuid"
 	"github.com/imabg/authx/internal/mail"
 	"github.com/imabg/authx/internal/secret"
 	"github.com/imabg/authx/internal/validate"
+	"uuid"
 )
 
 // SMTPStore owns application-scoped SMTP transports: validation, secret

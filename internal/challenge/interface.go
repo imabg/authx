@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/google/uuid"
+	"uuid"
 )
 
 //go:generate mockgen -destination=mock/challenge_mock.go -package=mock -mock_names=IRepository=MockChallengeRepository,IService=MockChallengeService github.com/imabg/authx/internal/challenge IRepository,IService

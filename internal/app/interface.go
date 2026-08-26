@@ -3,7 +3,7 @@ package app
 import (
 	"context"
 
-	"github.com/google/uuid"
+	"uuid"
 )
 
 //go:generate mockgen -destination=mock/app_mock.go -package=mock -mock_names=IRepository=MockAppRepository github.com/imabg/authx/internal/app IRepository

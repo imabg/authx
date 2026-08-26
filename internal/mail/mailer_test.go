@@ -30,7 +30,7 @@ func TestServiceDispatchesByProvider(t *testing.T) {
 	smtp := &stubSender{}
 	svc := NewServiceWithSenders(zap.NewNop(), sg, smtp)
 
-	if err := svc.SendOTP(context.Background(), Config{Provider: ProviderSendGrid, FromName: "Acme"}, "user@example.com", "123456"); err != nil {
+	if err := svc.SendOTP(t.Context(), Config{Provider: ProviderSendGrid, FromName: "Acme"}, "user@example.com", "123456"); err != nil {
 		t.Fatalf("sendgrid: %v", err)
 	}
 	if !sg.called || smtp.called {
@@ -41,7 +41,7 @@ func TestServiceDispatchesByProvider(t *testing.T) {
 	}
 
 	sg.called = false
-	if err := svc.SendMagicLink(context.Background(), Config{Provider: ProviderSMTP, SMTP: SMTPConfig{Host: "smtp.example.com"}}, "user@example.com", "https://app.example/auth/callback?token=abc"); err != nil {
+	if err := svc.SendMagicLink(t.Context(), Config{Provider: ProviderSMTP, SMTP: SMTPConfig{Host: "smtp.example.com"}}, "user@example.com", "https://app.example/auth/callback?token=abc"); err != nil {
 		t.Fatalf("smtp: %v", err)
 	}
 	if sg.called || !smtp.called {
@@ -53,7 +53,7 @@ func TestServiceDispatchesByProvider(t *testing.T) {
 
 	sg.called = false
 	smtp.called = false
-	if err := svc.SendOTP(context.Background(), Config{Provider: ProviderLog}, "user@example.com", "999999"); err != nil {
+	if err := svc.SendOTP(t.Context(), Config{Provider: ProviderLog}, "user@example.com", "999999"); err != nil {
 		t.Fatalf("log: %v", err)
 	}
 	if sg.called || smtp.called {
@@ -63,17 +63,17 @@ func TestServiceDispatchesByProvider(t *testing.T) {
 
 func TestLogMailerImplementsMailer(t *testing.T) {
 	m := NewLogMailer(zap.NewNop())
-	if err := m.SendOTP(context.Background(), Config{}, "user@example.com", "123"); err != nil {
+	if err := m.SendOTP(t.Context(), Config{}, "user@example.com", "123"); err != nil {
 		t.Fatalf("SendOTP: %v", err)
 	}
-	if err := m.SendMagicLink(context.Background(), Config{}, "user@example.com", "https://example/link"); err != nil {
+	if err := m.SendMagicLink(t.Context(), Config{}, "user@example.com", "https://example/link"); err != nil {
 		t.Fatalf("SendMagicLink: %v", err)
 	}
 }
 
 func TestServiceRequiresActiveSMTP(t *testing.T) {
 	svc := NewServiceWithSenders(zap.NewNop(), &stubSender{}, &stubSender{})
-	err := svc.SendOTP(context.Background(), Config{Provider: ProviderSMTP}, "user@example.com", "123456")
+	err := svc.SendOTP(t.Context(), Config{Provider: ProviderSMTP}, "user@example.com", "123456")
 	if err == nil || !strings.Contains(err.Error(), "no active smtp configuration") {
 		t.Fatalf("error = %v", err)
 	}
@@ -85,7 +85,7 @@ func TestServiceLogsSuccessfulSend(t *testing.T) {
 	smtp := &stubSender{}
 	svc := NewServiceWithSenders(zap.New(core), sg, smtp)
 
-	ctx := WithApplicationID(context.Background(), "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
+	ctx := WithApplicationID(t.Context(), "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
 	cfg := Config{
 		Provider: ProviderSMTP,
 		SMTP:     SMTPConfig{Host: "smtp.example.com", Username: "smtp-user", Password: "smtp-password"},
@@ -119,7 +119,7 @@ func TestServiceLogsProviderError(t *testing.T) {
 	providerErr := errors.New("535 authentication failed")
 	svc := NewServiceWithSenders(zap.New(core), &stubSender{}, &stubSender{err: providerErr})
 
-	ctx := WithApplicationID(context.Background(), "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb")
+	ctx := WithApplicationID(t.Context(), "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb")
 	cfg := Config{
 		Provider: ProviderSMTP,
 		SMTP:     SMTPConfig{Host: "smtp.example.com", Username: "smtp-user", Password: "smtp-password"},

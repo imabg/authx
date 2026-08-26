@@ -3,12 +3,12 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net"
 	"net/http"
 	"strings"
 	"time"
 
-	"github.com/gorilla/mux"
 	"github.com/imabg/authx/internal/app"
 	"github.com/imabg/authx/internal/auth"
 	"github.com/imabg/authx/internal/challenge"
@@ -23,10 +23,11 @@ import (
 )
 
 type Server struct {
-	Router *mux.Router
+	Router http.Handler
 	Logger *zap.Logger
 	Config config.ApplicationConfig
 	server *http.Server
+	mux    *http.ServeMux
 	db     *db.DB
 	apps   *app.Service
 	smtp   *app.SMTPStore
@@ -80,33 +81,30 @@ func (srv *Server) Run() {
 		Addr:         addr,
 	}
 	go func() {
-		if err := srv.server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+		if err := srv.server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			srv.Logger.Error("Error while starting server", zap.Error(err))
 		}
 	}()
 	srv.Logger.Info("server is started", zap.String("addr", srv.server.Addr))
 }
 
-func (srv *Server) setupMiddlewares() {
-	srv.Router.Use(httpx.RequestID)
-	srv.Router.Use(loggingMiddleware)
-	srv.Router.Use(mux.CORSMethodMiddleware(srv.Router))
+func (srv *Server) setupMiddlewares(handler http.Handler) http.Handler {
+	handler = loggingMiddleware(handler)
+	handler = httpx.RequestID(handler)
+	return handler
 }
 
 func (srv *Server) setupRouter() {
-	srv.Router = mux.NewRouter()
-	srv.setupMiddlewares()
+	srv.mux = http.NewServeMux()
 	srv.setupDocsRoutes()
-	api := srv.Router.PathPrefix("/api").Subrouter()
-	api.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
+	srv.mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]bool{"ok": true})
-	}).Methods(http.MethodGet)
-
-	v1 := api.PathPrefix("/v1").Subrouter()
-	srv.publicRoute(v1)
-	srv.privateRoute(v1)
-	srv.adminRoute(v1)
+		_ = json.NewEncoder(w).Encode(map[string]bool{"ok": true})
+	})
+	srv.publicRoute(srv.mux)
+	srv.privateRoute(srv.mux)
+	srv.adminRoute(srv.mux)
+	srv.Router = srv.setupMiddlewares(srv.mux)
 }
 
 func (srv *Server) Close(ctx context.Context) {
@@ -128,8 +126,8 @@ func (srv *Server) logInternalError(r *http.Request, err error) {
 
 func clientIP(r *http.Request) string {
 	if forwarded := r.Header.Get("X-Forwarded-For"); forwarded != "" {
-		parts := strings.Split(forwarded, ",")
-		return strings.TrimSpace(parts[0])
+		before, _, _ := strings.Cut(forwarded, ",")
+		return strings.TrimSpace(before)
 	}
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {

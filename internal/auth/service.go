@@ -6,13 +6,13 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/imabg/authx/internal/app"
 	"github.com/imabg/authx/internal/challenge"
 	"github.com/imabg/authx/internal/hasher"
 	"github.com/imabg/authx/internal/mail"
 	"github.com/imabg/authx/internal/token"
 	"github.com/imabg/authx/internal/users"
+	"uuid"
 )
 
 type Service struct {

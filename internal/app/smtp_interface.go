@@ -3,7 +3,7 @@ package app
 import (
 	"context"
 
-	"github.com/google/uuid"
+	"uuid"
 )
 
 // ISMTPRepository is the persistence adapter behind SMTPStore.

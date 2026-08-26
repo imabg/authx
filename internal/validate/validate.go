@@ -10,33 +10,25 @@ import (
 	"github.com/go-playground/validator/v10"
 )
 
-var (
-	once     sync.Once
-	instance *validator.Validate
-)
-
-// V returns the shared validator instance.
-func V() *validator.Validate {
-	once.Do(func() {
-		instance = validator.New()
-		instance.RegisterTagNameFunc(func(fld reflect.StructField) string {
-			name := strings.SplitN(fld.Tag.Get("json"), ",", 2)[0]
-			if name != "" && name != "-" {
-				return name
-			}
-			return fld.Name
-		})
-		_ = instance.RegisterValidation("runemax", validateRuneMax)
-		_ = instance.RegisterValidation("authemail", validateAuthEmail)
-		_ = instance.RegisterValidation("secret_set", validateSecretSet)
-		_ = instance.RegisterValidation("sendgrid_from", validateSendGridFrom)
-		_ = instance.RegisterValidation("smtp_from", validateSMTPFrom)
-		_ = instance.RegisterValidation("sendgrid_key", validateSendGridKey)
-		_ = instance.RegisterValidation("smtp_host", validateSMTPHost)
-		_ = instance.RegisterValidation("smtp_port", validateSMTPPort)
+var V = sync.OnceValue(func() *validator.Validate {
+	instance := validator.New()
+	instance.RegisterTagNameFunc(func(fld reflect.StructField) string {
+		name, _, _ := strings.Cut(fld.Tag.Get("json"), ",")
+		if name != "" && name != "-" {
+			return name
+		}
+		return fld.Name
 	})
+	_ = instance.RegisterValidation("runemax", validateRuneMax)
+	_ = instance.RegisterValidation("authemail", validateAuthEmail)
+	_ = instance.RegisterValidation("secret_set", validateSecretSet)
+	_ = instance.RegisterValidation("sendgrid_from", validateSendGridFrom)
+	_ = instance.RegisterValidation("smtp_from", validateSMTPFrom)
+	_ = instance.RegisterValidation("sendgrid_key", validateSendGridKey)
+	_ = instance.RegisterValidation("smtp_host", validateSMTPHost)
+	_ = instance.RegisterValidation("smtp_port", validateSMTPPort)
 	return instance
-}
+})
 
 // Struct validates s using the shared validator instance.
 func Struct(s any) error {

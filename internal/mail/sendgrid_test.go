@@ -1,7 +1,6 @@
 package mail
 
 import (
-	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -30,7 +29,7 @@ func TestSendGridSenderSendsMail(t *testing.T) {
 		FromName:  "Acme",
 		SendGrid:  SendGridConfig{APIKey: "sg-test-key"},
 	}
-	err := sender.Send(context.Background(), cfg, Message{To: "user@example.com", Subject: "code", Text: "123456"})
+	err := sender.Send(t.Context(), cfg, Message{To: "user@example.com", Subject: "code", Text: "123456"})
 	if err != nil {
 		t.Fatalf("Send: %v", err)
 	}
@@ -56,7 +55,7 @@ func TestSendGridSenderErrorDoesNotIncludeAPIKey(t *testing.T) {
 
 	sender := NewSendGridSender(ts.Client()).(*SendGridSender)
 	sender.BaseURL = ts.URL
-	err := sender.Send(context.Background(), Config{
+	err := sender.Send(t.Context(), Config{
 		FromEmail: "noreply@example.com",
 		SendGrid:  SendGridConfig{APIKey: "sg-test-key"},
 	}, Message{To: "user@example.com", Subject: "x", Text: "y"})
@@ -70,7 +69,7 @@ func TestSendGridSenderErrorDoesNotIncludeAPIKey(t *testing.T) {
 
 func TestSendGridSenderRequiresAPIKey(t *testing.T) {
 	sender := NewSendGridSender(nil)
-	err := sender.Send(context.Background(), Config{FromEmail: "a@b.com"}, Message{To: "c@d.com"})
+	err := sender.Send(t.Context(), Config{FromEmail: "a@b.com"}, Message{To: "c@d.com"})
 	if err == nil || !strings.Contains(err.Error(), "api key") {
 		t.Fatalf("error = %v", err)
 	}

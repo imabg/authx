@@ -7,12 +7,12 @@ import (
 )
 
 func (srv *Server) setupDocsRoutes() {
-	srv.Router.HandleFunc(docs.SpecPath, srv.handleOpenAPISpec).Methods(http.MethodGet)
-	srv.Router.HandleFunc(docs.UIPath, srv.handleDocsUI).Methods(http.MethodGet)
-	srv.Router.HandleFunc(docs.UIPath+"/", srv.handleDocsUI).Methods(http.MethodGet)
-	srv.Router.HandleFunc("/swagger", func(w http.ResponseWriter, r *http.Request) {
+	srv.mux.HandleFunc("GET "+docs.SpecPath, srv.handleOpenAPISpec)
+	srv.mux.HandleFunc("GET "+docs.UIPath, srv.handleDocsUI)
+	srv.mux.HandleFunc("GET "+docs.UIPath+"/", srv.handleDocsUI)
+	srv.mux.HandleFunc("GET /swagger", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, docs.UIPath, http.StatusFound)
-	}).Methods(http.MethodGet)
+	})
 }
 
 func (srv *Server) handleOpenAPISpec(w http.ResponseWriter, r *http.Request) {

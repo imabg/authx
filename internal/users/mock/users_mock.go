@@ -12,8 +12,8 @@ package mock
 import (
 	context "context"
 	reflect "reflect"
+	uuid "uuid"
 
-	uuid "github.com/google/uuid"
 	users "github.com/imabg/authx/internal/users"
 	gomock "go.uber.org/mock/gomock"
 )

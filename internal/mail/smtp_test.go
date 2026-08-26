@@ -2,7 +2,6 @@ package mail
 
 import (
 	"bufio"
-	"context"
 	"io"
 	"net"
 	"strings"
@@ -92,7 +91,7 @@ func TestSMTPSenderSend(t *testing.T) {
 	}()
 
 	sender := NewSMTPSender()
-	err = sender.Send(context.Background(), Config{
+	err = sender.Send(t.Context(), Config{
 		FromEmail: "noreply@example.com",
 		FromName:  "Acme",
 		SMTP: SMTPConfig{
@@ -120,7 +119,7 @@ func TestSMTPSenderSend(t *testing.T) {
 }
 
 func TestSMTPSenderRequiresHost(t *testing.T) {
-	err := NewSMTPSender().Send(context.Background(), Config{FromEmail: "a@b.com"}, Message{To: "c@d.com"})
+	err := NewSMTPSender().Send(t.Context(), Config{FromEmail: "a@b.com"}, Message{To: "c@d.com"})
 	if err == nil || !strings.Contains(err.Error(), "host") {
 		t.Fatalf("error = %v", err)
 	}

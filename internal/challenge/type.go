@@ -3,7 +3,7 @@ package challenge
 import (
 	"time"
 
-	"github.com/google/uuid"
+	"uuid"
 )
 
 const (

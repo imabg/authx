@@ -12,8 +12,8 @@ package mock
 import (
 	context "context"
 	reflect "reflect"
+	uuid "uuid"
 
-	uuid "github.com/google/uuid"
 	app "github.com/imabg/authx/internal/app"
 	gomock "go.uber.org/mock/gomock"
 )
@@ -33,7 +33,7 @@ type MockAppRepositoryMockRecorder struct {
 // NewMockAppRepository creates a new mock instance.
 func NewMockAppRepository(ctrl *gomock.Controller) *MockAppRepository {
 	mock := &MockAppRepository{ctrl: ctrl}
-	mock.recorder = &MockAppRepositoryMockRecorder{mock: mock}
+	mock.recorder = &MockAppRepositoryMockRecorder{mock}
 	return mock
 }
 

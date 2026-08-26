@@ -1,12 +1,10 @@
 package auth_test
 
 import (
-	"context"
 	"errors"
 	"testing"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/imabg/authx/internal/app"
 	"github.com/imabg/authx/internal/auth"
 	"github.com/imabg/authx/internal/challenge"
@@ -18,6 +16,7 @@ import (
 	"github.com/imabg/authx/internal/users"
 	usersmock "github.com/imabg/authx/internal/users/mock"
 	"go.uber.org/mock/gomock"
+	"uuid"
 )
 
 type authDeps struct {
@@ -47,7 +46,7 @@ func testApplication(id uuid.UUID, method app.AuthMethod, signup bool) *app.Appl
 }
 
 func TestServiceAuthenticate(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	appID := uuid.MustParse("11111111-1111-1111-1111-111111111111")
 	userID := uuid.MustParse("22222222-2222-2222-2222-222222222222")
 	email := "user@example.com"
@@ -302,7 +301,7 @@ func TestServiceAuthenticate(t *testing.T) {
 }
 
 func TestServiceRefreshAndLogout(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	appID := uuid.MustParse("11111111-1111-1111-1111-111111111111")
 	userID := uuid.MustParse("22222222-2222-2222-2222-222222222222")
 	application := testApplication(appID, app.AuthMethodPassword, true)
@@ -379,7 +378,7 @@ func TestServiceRefreshAndLogout(t *testing.T) {
 }
 
 func TestServicePasswordEmailVerification(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	appID := uuid.MustParse("11111111-1111-1111-1111-111111111111")
 	userID := uuid.MustParse("22222222-2222-2222-2222-222222222222")
 	email := "user@example.com"

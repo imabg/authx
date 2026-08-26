@@ -4,9 +4,8 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"uuid"
 
-	"github.com/google/uuid"
-	"github.com/gorilla/mux"
 	"github.com/imabg/authx/internal/app"
 	"github.com/imabg/authx/internal/httpx"
 	"github.com/imabg/authx/internal/users"
@@ -77,14 +76,20 @@ func (srv *Server) handleCreateApplication(w http.ResponseWriter, r *http.Reques
 		httpx.WriteError(w, http.StatusBadRequest, "validation_error", err.Error())
 		return
 	}
+	pub := publicApplication(created.Application)
 	httpx.WriteJSON(w, http.StatusCreated, createApplicationResponse{
-		applicationResponse: publicApplication(created.Application),
-		ClientSecret:        created.ClientSecret,
+		ID:           pub.ID,
+		Name:         pub.Name,
+		Description:  pub.Description,
+		ClientID:     pub.ClientID,
+		Settings:     pub.Settings,
+		Status:       pub.Status,
+		ClientSecret: created.ClientSecret,
 	})
 }
 
 func (srv *Server) handleGetApplication(w http.ResponseWriter, r *http.Request) {
-	id, err := uuid.Parse(mux.Vars(r)["id"])
+	id, err := uuid.Parse(r.PathValue("id"))
 	if err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, "validation_error", "invalid application id")
 		return
@@ -103,7 +108,7 @@ func (srv *Server) handleGetApplication(w http.ResponseWriter, r *http.Request) 
 }
 
 func (srv *Server) handleUpdateApplication(w http.ResponseWriter, r *http.Request) {
-	id, err := uuid.Parse(mux.Vars(r)["id"])
+	id, err := uuid.Parse(r.PathValue("id"))
 	if err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, "validation_error", "invalid application id")
 		return
@@ -135,7 +140,7 @@ func (srv *Server) handleUpdateApplication(w http.ResponseWriter, r *http.Reques
 }
 
 func (srv *Server) handleAdminUpdateUser(w http.ResponseWriter, r *http.Request) {
-	id, err := uuid.Parse(mux.Vars(r)["id"])
+	id, err := uuid.Parse(r.PathValue("id"))
 	if err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, "validation_error", "invalid user id")
 		return

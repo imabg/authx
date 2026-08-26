@@ -32,7 +32,7 @@ type MockMailerMockRecorder struct {
 // NewMockMailer creates a new mock instance.
 func NewMockMailer(ctrl *gomock.Controller) *MockMailer {
 	mock := &MockMailer{ctrl: ctrl}
-	mock.recorder = &MockMailerMockRecorder{mock: mock}
+	mock.recorder = &MockMailerMockRecorder{mock}
 	return mock
 }
 

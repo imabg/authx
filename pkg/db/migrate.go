@@ -1,6 +1,7 @@
 package db
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"os"
@@ -35,10 +36,11 @@ func RunMigrations(cfg config.ApplicationConfig) error {
 }
 
 func migrationSource(uri string) (string, error) {
-	if uri == "" {
-		uri = "migrations"
+	uri = cmp.Or(uri, "migrations")
+	path, ok := strings.CutPrefix(uri, "file://")
+	if !ok {
+		path = uri
 	}
-	path := strings.TrimPrefix(uri, "file://")
 	abs, err := filepath.Abs(path)
 	if err != nil {
 		return "", err

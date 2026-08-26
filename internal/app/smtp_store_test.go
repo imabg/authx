@@ -6,13 +6,13 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/google/uuid"
 	"github.com/imabg/authx/internal/app"
 	"github.com/imabg/authx/internal/app/mock"
 	"github.com/imabg/authx/internal/hasher"
 	"github.com/imabg/authx/internal/mail"
 	"github.com/imabg/authx/internal/secret"
 	"go.uber.org/mock/gomock"
+	"uuid"
 )
 
 type fakeSMTPRepo struct {
@@ -128,7 +128,7 @@ func TestSMTPStoreLifecycle(t *testing.T) {
 	repo.EXPECT().GetByID(gomock.Any(), appID).Return(app.Application{ID: appID, Settings: app.DefaultSettings()}, nil).AnyTimes()
 
 	store := app.NewSMTPStore(repo, smtpRepo, box)
-	ctx := context.Background()
+	ctx := t.Context()
 
 	first, err := store.Create(ctx, appID, app.SMTPCreateInput{
 		Name:     "primary",
@@ -242,7 +242,7 @@ func TestGetByClientCredentialsUsesActiveSMTP(t *testing.T) {
 
 	store := app.NewSMTPStore(repo, smtpRepo, box)
 	svc := app.NewServiceWithDeps(repo, store, box)
-	ctx := context.Background()
+	ctx := t.Context()
 	created, err := store.Create(ctx, appID, app.SMTPCreateInput{
 		Host:     "smtp.example.com",
 		Port:     587,

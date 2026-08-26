@@ -5,16 +5,16 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/google/uuid"
 	"github.com/imabg/authx/internal/app"
 	"github.com/imabg/authx/internal/app/mock"
 	"github.com/imabg/authx/internal/hasher"
 	"github.com/imabg/authx/internal/secret"
 	"go.uber.org/mock/gomock"
+	"uuid"
 )
 
 func TestServiceCreate(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	tests := []struct {
 		name    string
 		input   app.CreateInput
@@ -77,7 +77,7 @@ func TestServiceCreate(t *testing.T) {
 }
 
 func TestServiceGetByClientCredentials(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	secret := "s3cret"
 	hash, err := hasher.Hash(secret)
 	if err != nil {
@@ -149,7 +149,7 @@ func TestServiceGetByClientCredentials(t *testing.T) {
 }
 
 func TestServiceUpdate(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	id := uuid.MustParse("cccccccc-cccc-cccc-cccc-cccccccccccc")
 	stored := app.Application{
 		ID:     id,

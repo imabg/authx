@@ -1,6 +1,7 @@
 package config
 
 import (
+	"cmp"
 	"fmt"
 	"log"
 	"os"
@@ -78,10 +79,7 @@ func NewConfig() ApplicationConfig {
 	if err := viper.Unmarshal(&config); err != nil {
 		log.Fatalf("Unable to decode into struct, %v", err)
 	}
-	sslMode := config.Database.SSLMode
-	if sslMode == "" {
-		sslMode = "disable"
-	}
+	sslMode := cmp.Or(config.Database.SSLMode, "disable")
 	config.Database.URI = fmt.Sprintf(
 		"postgres://%s:%s@%s:%d/%s?sslmode=%s",
 		config.Database.User,

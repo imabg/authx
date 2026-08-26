@@ -3,7 +3,7 @@ package users
 import (
 	"time"
 
-	"github.com/google/uuid"
+	"uuid"
 )
 
 const (

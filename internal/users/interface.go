@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	"github.com/google/uuid"
+	"uuid"
 )
 
 //go:generate mockgen -destination=mock/users_mock.go -package=mock github.com/imabg/authx/internal/users IUserRepository

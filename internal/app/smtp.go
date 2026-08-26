@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/imabg/authx/internal/mail"
+	"uuid"
 )
 
 var (
