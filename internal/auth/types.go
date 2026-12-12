@@ -45,7 +45,7 @@ func (r *Request) normalize() {
 
 func (r *Request) Validate() error {
 	return validate.Map(validate.Struct(r), ErrValidation, func(path, tag, param string) (string, bool) {
-		if path == "email" && (tag == "authemail" || tag == "email") {
+		if path == "email" && (tag == "authemail" || tag == "email") { //nomutant:conditionals-negation Request fields have no json tags, so path is "Email" and the tag checks are unreachable; the mapped message equals validate.StandardMessages anyway
 			return "email is invalid", true
 		}
 		return validate.StandardMessages(path, tag, param)

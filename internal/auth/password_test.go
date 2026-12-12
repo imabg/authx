@@ -17,6 +17,8 @@ func TestValidatePassword(t *testing.T) {
 		{name: "missing mixed case", password: "alllowercase1", wantErr: true},
 		{name: "missing digit", password: "NoDigitsHere", wantErr: true},
 		{name: "valid", password: "ValidPass1"},
+		{name: "exactly minimum length", password: "Valid1Aa"},
+		{name: "one below minimum length", password: "Valid1A", wantErr: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

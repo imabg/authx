@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"sync"
 	"testing"
@@ -262,5 +263,181 @@ func TestGetByClientCredentialsUsesActiveSMTP(t *testing.T) {
 	}
 	if got.Settings.Mail.SMTP.Host != "smtp.example.com" || got.Settings.Mail.SMTP.Username != "acme" || got.Settings.Mail.SMTP.Password != "s3cret" {
 		t.Fatalf("hydrated smtp = %+v", got.Settings.Mail.SMTP)
+	}
+}
+
+func TestSMTPStoreSeedFromSettings(t *testing.T) {
+	appID := uuid.MustParse("eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee")
+	newStore := func(t *testing.T) (*app.SMTPStore, *fakeSMTPRepo) {
+		t.Helper()
+		ctrl := gomock.NewController(t)
+		smtpRepo := newFakeSMTPRepo()
+		return app.NewSMTPStore(mock.NewMockAppRepository(ctrl), smtpRepo, secret.Disabled()), smtpRepo
+	}
+
+	t.Run("persists inactive default config with trimmed host", func(t *testing.T) {
+		store, smtpRepo := newStore(t)
+		err := store.SeedFromSettings(t.Context(), appID, mail.Config{SMTP: mail.SMTPConfig{
+			Host: " smtp.example.com ", Port: 2525, Username: "user", Password: "pass", TLS: true, SkipVerify: true,
+		}})
+		if err != nil {
+			t.Fatalf("SeedFromSettings: %v", err)
+		}
+		cfgs, _ := smtpRepo.ListByApplication(t.Context(), appID)
+		if len(cfgs) != 1 {
+			t.Fatalf("configs = %d, want 1", len(cfgs))
+		}
+		got := cfgs[0]
+		if got.Name != "default" || got.Host != "smtp.example.com" || got.Port != 2525 || got.Username != "user" || got.Password != "pass" || !got.TLS || !got.SkipVerify || got.Active || got.UpdatedBy != "admin" {
+			t.Fatalf("seeded = %+v", got)
+		}
+	})
+
+	t.Run("defaults port to 587 when unset", func(t *testing.T) {
+		store, smtpRepo := newStore(t)
+		if err := store.SeedFromSettings(t.Context(), appID, mail.Config{SMTP: mail.SMTPConfig{Host: "smtp.example.com"}}); err != nil {
+			t.Fatalf("SeedFromSettings: %v", err)
+		}
+		cfgs, _ := smtpRepo.ListByApplication(t.Context(), appID)
+		if len(cfgs) != 1 || cfgs[0].Port != 587 {
+			t.Fatalf("configs = %+v", cfgs)
+		}
+	})
+
+	t.Run("skips empty or blank host", func(t *testing.T) {
+		store, smtpRepo := newStore(t)
+		for _, host := range []string{"", "   "} {
+			if err := store.SeedFromSettings(t.Context(), appID, mail.Config{SMTP: mail.SMTPConfig{Host: host, Port: 587}}); err != nil {
+				t.Fatalf("SeedFromSettings(%q): %v", host, err)
+			}
+		}
+		cfgs, _ := smtpRepo.ListByApplication(t.Context(), appID)
+		if len(cfgs) != 0 {
+			t.Fatalf("configs = %+v, want none", cfgs)
+		}
+	})
+
+	t.Run("no-op when repo is unset", func(t *testing.T) {
+		ctrl := gomock.NewController(t)
+		store := app.NewSMTPStore(mock.NewMockAppRepository(ctrl), nil, secret.Disabled())
+		if err := store.SeedFromSettings(t.Context(), appID, mail.Config{SMTP: mail.SMTPConfig{Host: "smtp.example.com"}}); err != nil {
+			t.Fatalf("SeedFromSettings: %v", err)
+		}
+	})
+
+	t.Run("no-op on nil store", func(t *testing.T) {
+		var store *app.SMTPStore
+		if err := store.SeedFromSettings(t.Context(), appID, mail.Config{SMTP: mail.SMTPConfig{Host: "smtp.example.com"}}); err != nil {
+			t.Fatalf("SeedFromSettings: %v", err)
+		}
+	})
+}
+
+func TestSMTPStoreEncryptsCredentials(t *testing.T) {
+	appID := uuid.MustParse("ffffffff-ffff-ffff-ffff-ffffffffffff")
+	newStore := func(t *testing.T, box secret.Box) (*app.SMTPStore, *fakeSMTPRepo) {
+		t.Helper()
+		ctrl := gomock.NewController(t)
+		repo := mock.NewMockAppRepository(ctrl)
+		repo.EXPECT().GetByID(gomock.Any(), appID).Return(app.Application{ID: appID, Settings: app.DefaultSettings()}, nil).AnyTimes()
+		smtpRepo := newFakeSMTPRepo()
+		return app.NewSMTPStore(repo, smtpRepo, box), smtpRepo
+	}
+
+	t.Run("create stores ciphertext", func(t *testing.T) {
+		box, err := secret.NewBox("00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff")
+		if err != nil {
+			t.Fatalf("NewBox: %v", err)
+		}
+		store, smtpRepo := newStore(t, box)
+		if _, err := store.Create(t.Context(), appID, app.SMTPCreateInput{Host: "smtp.example.com", Port: 587, Username: "acme", Password: "czNjcmV0"}); err != nil {
+			t.Fatalf("Create: %v", err)
+		}
+		cfgs, _ := smtpRepo.ListByApplication(t.Context(), appID)
+		if len(cfgs) != 1 {
+			t.Fatalf("configs = %d", len(cfgs))
+		}
+		if !secret.IsEncrypted(cfgs[0].Username) || !secret.IsEncrypted(cfgs[0].Password) {
+			t.Fatalf("credentials stored in plaintext: %q / %q", cfgs[0].Username, cfgs[0].Password)
+		}
+		if user, err := box.Decrypt(cfgs[0].Username); err != nil || user != "acme" {
+			t.Fatalf("username = %q, %v", user, err)
+		}
+		if pass, err := box.Decrypt(cfgs[0].Password); err != nil || pass != "s3cret" {
+			t.Fatalf("password = %q, %v", pass, err)
+		}
+	})
+
+	t.Run("update stores ciphertext", func(t *testing.T) {
+		box, err := secret.NewBox("00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff")
+		if err != nil {
+			t.Fatalf("NewBox: %v", err)
+		}
+		store, smtpRepo := newStore(t, box)
+		created, err := store.Create(t.Context(), appID, app.SMTPCreateInput{Host: "smtp.example.com", Port: 587})
+		if err != nil {
+			t.Fatalf("Create: %v", err)
+		}
+		user, pass := "new-user", "bmV3LXBhc3M="
+		updated, err := store.Update(t.Context(), appID, created.ID, app.SMTPUpdateInput{Username: &user, Password: &pass})
+		if err != nil {
+			t.Fatalf("Update: %v", err)
+		}
+		if updated.ID != created.ID || updated.Host != "smtp.example.com" || updated.Username != "" || updated.Password != "" {
+			t.Fatalf("updated = %+v, want redacted config for %s", updated, created.ID)
+		}
+		stored, err := smtpRepo.GetByID(t.Context(), appID, created.ID)
+		if err != nil {
+			t.Fatalf("GetByID: %v", err)
+		}
+		if !secret.IsEncrypted(stored.Username) || !secret.IsEncrypted(stored.Password) {
+			t.Fatalf("credentials stored in plaintext: %q / %q", stored.Username, stored.Password)
+		}
+		if got, err := box.Decrypt(stored.Password); err != nil || got != "new-pass" {
+			t.Fatalf("password = %q, %v", got, err)
+		}
+	})
+
+	t.Run("create surfaces encryption failure", func(t *testing.T) {
+		store, smtpRepo := newStore(t, secret.Disabled())
+		_, err := store.Create(t.Context(), appID, app.SMTPCreateInput{Host: "smtp.example.com", Port: 587, Username: "acme"})
+		if err == nil || err.Error() != "encryption.key is not configured" {
+			t.Fatalf("error = %v", err)
+		}
+		if cfgs, _ := smtpRepo.ListByApplication(t.Context(), appID); len(cfgs) != 0 {
+			t.Fatalf("config persisted despite encryption failure: %+v", cfgs)
+		}
+	})
+}
+
+type failingUpdateSMTPRepo struct {
+	*fakeSMTPRepo
+	err error
+}
+
+func (f failingUpdateSMTPRepo) Update(context.Context, app.SMTPConfig) (app.SMTPConfig, error) {
+	return app.SMTPConfig{}, f.err
+}
+
+func TestSMTPStoreUpdateSurfacesRepositoryError(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	repo := mock.NewMockAppRepository(ctrl)
+	appID := uuid.MustParse("99999999-9999-9999-9999-999999999999")
+	repo.EXPECT().GetByID(gomock.Any(), appID).Return(app.Application{ID: appID, Settings: app.DefaultSettings()}, nil).AnyTimes()
+	smtpRepo := newFakeSMTPRepo()
+	created, err := smtpRepo.Create(t.Context(), app.SMTPConfig{ApplicationID: appID, Host: "smtp.example.com", Port: 587})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	wantErr := errors.New("db down")
+	store := app.NewSMTPStore(repo, failingUpdateSMTPRepo{fakeSMTPRepo: smtpRepo, err: wantErr}, secret.Disabled())
+
+	host := "smtp2.example.com"
+	got, err := store.Update(t.Context(), appID, created.ID, app.SMTPUpdateInput{Host: &host})
+	if !errors.Is(err, wantErr) {
+		t.Fatalf("error = %v, want %v", err, wantErr)
+	}
+	if got.Host != "" {
+		t.Fatalf("returned config on error: %+v", got)
 	}
 }
