@@ -14,7 +14,7 @@ var V = sync.OnceValue(func() *validator.Validate {
 	instance := validator.New()
 	instance.RegisterTagNameFunc(func(fld reflect.StructField) string {
 		name, _, _ := strings.Cut(fld.Tag.Get("json"), ",")
-		if name != "" && name != "-" {
+		if name != "" && name != "-" { //nomutant:conditionals-negation validator ignores empty tag names (cache.go: len(name) > 0), so returning "" equals falling back to the Go field name
 			return name
 		}
 		return fld.Name

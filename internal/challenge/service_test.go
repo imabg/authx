@@ -52,6 +52,16 @@ func TestServiceVerifyOTP(t *testing.T) {
 			wantErr: challenge.ErrNotFound,
 		},
 		{
+			name:        "attempts equal to max attempts still verifies",
+			code:        code,
+			maxAttempts: 5,
+			setup: func(repo *mock.MockChallengeRepository) {
+				repo.EXPECT().GetOpenByTarget(gomock.Any(), appID, email, challenge.TypeOTP).Return(open, nil)
+				repo.EXPECT().IncrementAttempts(gomock.Any(), chID).Return(5, nil)
+				repo.EXPECT().Consume(gomock.Any(), chID).Return(nil)
+			},
+		},
+		{
 			name:        "max attempts exceeded",
 			code:        code,
 			maxAttempts: 5,

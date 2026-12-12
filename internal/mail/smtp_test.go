@@ -102,7 +102,11 @@ func TestSMTPSenderSend(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Send: %v", err)
 	}
-	<-done
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("smtp server conversation did not complete")
+	}
 	joined := strings.Join(got, "\n")
 	if !strings.Contains(joined, "MAIL FROM:<noreply@example.com>") {
 		t.Fatalf("missing MAIL FROM in %s", joined)

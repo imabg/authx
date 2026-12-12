@@ -109,6 +109,77 @@ func TestDecodeSettings(t *testing.T) {
 	}
 }
 
+func TestDecodeSettingsNormalizesNonPositiveNumbers(t *testing.T) {
+	defaults := app.DefaultSettings()
+	tests := []struct {
+		name string
+		raw  string
+		want app.Settings
+	}{
+		{
+			name: "zero values fall back to defaults",
+			raw:  `{"password":{"min_length":0},"otp":{"length":0,"ttl_seconds":0,"max_attempts":0},"magic_link":{"ttl_seconds":0},"tokens":{"access_ttl_seconds":0,"refresh_ttl_seconds":0}}`,
+			want: defaults,
+		},
+		{
+			name: "negative values fall back to defaults",
+			raw:  `{"password":{"min_length":-1},"otp":{"length":-1,"ttl_seconds":-1,"max_attempts":-1},"magic_link":{"ttl_seconds":-1},"tokens":{"access_ttl_seconds":-1,"refresh_ttl_seconds":-1}}`,
+			want: defaults,
+		},
+		{
+			name: "positive values are preserved",
+			raw:  `{"password":{"min_length":10},"otp":{"length":8,"ttl_seconds":120,"max_attempts":3},"magic_link":{"ttl_seconds":60},"tokens":{"access_ttl_seconds":1,"refresh_ttl_seconds":2}}`,
+			want: func() app.Settings {
+				s := defaults
+				s.Password.MinLength = 10
+				s.OTP = app.OTPSettings{Length: 8, TTLSeconds: 120, MaxAttempts: 3}
+				s.MagicLink.TTLSeconds = 60
+				s.Tokens = app.TokenSettings{AccessTTLSeconds: 1, RefreshTTLSeconds: 2}
+				return s
+			}(),
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := app.DecodeSettings([]byte(tt.raw))
+			if err != nil {
+				t.Fatalf("DecodeSettings: %v", err)
+			}
+			if got.Password != tt.want.Password {
+				t.Errorf("password = %+v, want %+v", got.Password, tt.want.Password)
+			}
+			if got.OTP != tt.want.OTP {
+				t.Errorf("otp = %+v, want %+v", got.OTP, tt.want.OTP)
+			}
+			if got.MagicLink != tt.want.MagicLink {
+				t.Errorf("magic_link = %+v, want %+v", got.MagicLink, tt.want.MagicLink)
+			}
+			if got.Tokens != tt.want.Tokens {
+				t.Errorf("tokens = %+v, want %+v", got.Tokens, tt.want.Tokens)
+			}
+		})
+	}
+}
+
+func TestValidateSettingsBlockedDomains(t *testing.T) {
+	t.Run("rejects invalid blocked domain", func(t *testing.T) {
+		s := app.DefaultSettings()
+		s.BlockedDomains = []string{"@blocked.com"}
+		err := app.ValidateSettings(s)
+		if err == nil || err.Error() != "blocked_domains must not include @ prefix" {
+			t.Fatalf("error = %v", err)
+		}
+	})
+
+	t.Run("accepts valid blocked domain", func(t *testing.T) {
+		s := app.DefaultSettings()
+		s.BlockedDomains = []string{"Blocked.com"}
+		if err := app.ValidateSettings(s); err != nil {
+			t.Fatalf("ValidateSettings: %v", err)
+		}
+	})
+}
+
 func TestValidateAndParseAuthMethod(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -208,6 +279,35 @@ func TestMergeSettings(t *testing.T) {
 		}
 		if got.Mail.Provider != "smtp" || got.Mail.SMTP.Host != "smtp.example.com" || got.Mail.SMTP.Username != "acme" || got.Mail.SMTP.Password != "s3cret" {
 			t.Fatalf("mail = %+v", got.Mail)
+		}
+	})
+
+	t.Run("applies smtp tls and skip_verify flags", func(t *testing.T) {
+		got, err := app.MergeSettings(base, []byte(`{"mail":{"provider":"smtp","from_email":"[EMAIL]","smtp":{"host":"smtp.example.com","port":587,"tls":true,"skip_verify":true}}}`))
+		if err != nil {
+			t.Fatalf("MergeSettings: %v", err)
+		}
+		if !got.Mail.SMTP.TLS || !got.Mail.SMTP.SkipVerify {
+			t.Fatalf("smtp = %+v", got.Mail.SMTP)
+		}
+
+		withFlags := base
+		withFlags.Mail.SMTP.TLS = true
+		withFlags.Mail.SMTP.SkipVerify = true
+		got, err = app.MergeSettings(withFlags, []byte(`{"mail":{"provider":"smtp","from_email":"[EMAIL]","smtp":{"host":"smtp.example.com","port":587,"tls":false,"skip_verify":false}}}`))
+		if err != nil {
+			t.Fatalf("MergeSettings: %v", err)
+		}
+		if got.Mail.SMTP.TLS || got.Mail.SMTP.SkipVerify {
+			t.Fatalf("smtp flags not cleared: %+v", got.Mail.SMTP)
+		}
+
+		got, err = app.MergeSettings(withFlags, []byte(`{"mail":{"provider":"smtp","from_email":"[EMAIL]","smtp":{"host":"smtp.example.com","port":587}}}`))
+		if err != nil {
+			t.Fatalf("MergeSettings: %v", err)
+		}
+		if !got.Mail.SMTP.TLS || !got.Mail.SMTP.SkipVerify {
+			t.Fatalf("omitted flags should be preserved: %+v", got.Mail.SMTP)
 		}
 	})
 

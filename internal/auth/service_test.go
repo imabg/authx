@@ -440,3 +440,108 @@ func TestServicePasswordEmailVerification(t *testing.T) {
 		}
 	})
 }
+
+func TestServiceChallengeNotSentReportsConfiguredTTL(t *testing.T) {
+	ctx := t.Context()
+	appID := uuid.MustParse("11111111-1111-1111-1111-111111111111")
+	email := "user\u0040example.com"
+
+	tests := []struct {
+		name          string
+		method        app.AuthMethod
+		configure     func(*app.Settings)
+		wantType      string
+		wantExpiresIn int64
+	}{
+		{
+			name:          "otp",
+			method:        app.AuthMethodOTP,
+			configure:     func(s *app.Settings) { s.OTP.TTLSeconds = 123 },
+			wantType:      challenge.TypeOTP,
+			wantExpiresIn: 123,
+		},
+		{
+			name:          "magic link",
+			method:        app.AuthMethodMagicLink,
+			configure:     func(s *app.Settings) { s.MagicLink.TTLSeconds = 456 },
+			wantType:      challenge.TypeMagicLink,
+			wantExpiresIn: 456,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			svc, deps := newAuthService(t)
+			application := testApplication(appID, tt.method, false)
+			tt.configure(&application.Settings)
+			deps.users.EXPECT().GetByEmail(gomock.Any(), appID, email).Return(users.User{}, users.ErrNotFound)
+
+			got, err := svc.Authenticate(ctx, application, auth.Request{Email: email, IP: "203.0.113.9"})
+			if err != nil {
+				t.Fatalf("Authenticate: %v", err)
+			}
+			if got.Status != auth.StatusChallengeSent || got.ChallengeType != tt.wantType {
+				t.Fatalf("result = %+v", got)
+			}
+			if got.ExpiresIn != tt.wantExpiresIn {
+				t.Fatalf("ExpiresIn = %d, want %d", got.ExpiresIn, tt.wantExpiresIn)
+			}
+		})
+	}
+}
+
+func TestServiceRateLimitsChallengesAfterFiveRequests(t *testing.T) {
+	ctx := t.Context()
+	appID := uuid.MustParse("11111111-1111-1111-1111-111111111111")
+	email := "user\u0040example.com"
+	svc, deps := newAuthService(t)
+	application := testApplication(appID, app.AuthMethodOTP, false)
+	deps.users.EXPECT().GetByEmail(gomock.Any(), appID, email).Return(users.User{}, users.ErrNotFound).Times(5)
+
+	req := auth.Request{Email: email, IP: "203.0.113.9"}
+	for i := 1; i <= 5; i++ {
+		if _, err := svc.Authenticate(ctx, application, req); err != nil {
+			t.Fatalf("request %d: %v", i, err)
+		}
+	}
+	if _, err := svc.Authenticate(ctx, application, req); !errors.Is(err, auth.ErrRateLimited) {
+		t.Fatalf("sixth request error = %v, want %v", err, auth.ErrRateLimited)
+	}
+}
+
+func TestServiceMagicLinkTokenOnlyUsesChallengeTarget(t *testing.T) {
+	ctx := t.Context()
+	appID := uuid.MustParse("11111111-1111-1111-1111-111111111111")
+	userID := uuid.MustParse("22222222-2222-2222-2222-222222222222")
+	email := "user\u0040example.com"
+	svc, deps := newAuthService(t)
+	application := testApplication(appID, app.AuthMethodMagicLink, true)
+	now := time.Now()
+	verified := users.User{ID: userID, ApplicationID: appID, Email: email, Status: users.StatusActive, EmailVerifiedAt: &now}
+	pair := token.Pair{AccessToken: "access", RefreshToken: "refresh", ExpiresIn: 900, TokenType: "Bearer"}
+
+	deps.challenges.EXPECT().ConsumeMagicLink(gomock.Any(), appID, "ml-token", "").Return(challenge.Challenge{Target: email}, nil)
+	deps.users.EXPECT().GetByEmail(gomock.Any(), appID, email).Return(verified, nil)
+	deps.tokens.EXPECT().Issue(gomock.Any(), verified, gomock.Any()).Return(pair, nil)
+
+	got, err := svc.Authenticate(ctx, application, auth.Request{Token: "ml-token"})
+	if err != nil {
+		t.Fatalf("Authenticate: %v", err)
+	}
+	if got.Status != auth.StatusAuthenticated {
+		t.Fatalf("status = %s", got.Status)
+	}
+}
+
+func TestServiceMagicLinkTokenOnlyRejectsBlockedChallengeTarget(t *testing.T) {
+	ctx := t.Context()
+	appID := uuid.MustParse("11111111-1111-1111-1111-111111111111")
+	svc, deps := newAuthService(t)
+	application := testApplication(appID, app.AuthMethodMagicLink, true)
+	application.Settings.BlockedDomains = []string{"example.com"}
+
+	deps.challenges.EXPECT().ConsumeMagicLink(gomock.Any(), appID, "ml-token", "").Return(challenge.Challenge{Target: "user\u0040example.com"}, nil)
+
+	if _, err := svc.Authenticate(ctx, application, auth.Request{Token: "ml-token"}); !errors.Is(err, auth.ErrEmailDomainBlocked) {
+		t.Fatalf("error = %v, want %v", err, auth.ErrEmailDomainBlocked)
+	}
+}

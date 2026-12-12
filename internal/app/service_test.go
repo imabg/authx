@@ -247,3 +247,33 @@ func TestServiceUpdate(t *testing.T) {
 		}
 	})
 }
+
+func TestServiceGetByIDDecryptsSMTPCredentials(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	repo := mock.NewMockAppRepository(ctrl)
+	box, err := secret.NewBox("00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff")
+	if err != nil {
+		t.Fatalf("NewBox: %v", err)
+	}
+	encUser, err := box.Encrypt("acme")
+	if err != nil {
+		t.Fatalf("Encrypt username: %v", err)
+	}
+	encPass, err := box.Encrypt("s3cret")
+	if err != nil {
+		t.Fatalf("Encrypt password: %v", err)
+	}
+	id := uuid.MustParse("dddddddd-dddd-dddd-dddd-dddddddddddd")
+	stored := app.Application{ID: id, Settings: app.DefaultSettings()}
+	stored.Settings.Mail.SMTP.Username = encUser
+	stored.Settings.Mail.SMTP.Password = encPass
+	repo.EXPECT().GetByID(gomock.Any(), id).Return(stored, nil)
+
+	got, err := app.NewServiceWithSecrets(repo, box).GetByID(t.Context(), id)
+	if err != nil {
+		t.Fatalf("GetByID: %v", err)
+	}
+	if got.Settings.Mail.SMTP.Username != "acme" || got.Settings.Mail.SMTP.Password != "s3cret" {
+		t.Fatalf("smtp credentials not decrypted: %+v", got.Settings.Mail.SMTP)
+	}
+}

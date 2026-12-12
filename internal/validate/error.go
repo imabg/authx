@@ -67,7 +67,7 @@ func JSONPath(err error) string {
 
 func structNamespaceToJSON(fe validator.FieldError, root reflect.Type) string {
 	parts := strings.Split(fe.StructNamespace(), ".")
-	if len(parts) <= 1 {
+	if len(parts) <= 1 { //nomutant:conditionals-boundary a one-segment namespace yields no loop iterations, so < 1 and <= 1 both return fe.Field()
 		return fe.Field()
 	}
 	if root == nil {
@@ -77,7 +77,7 @@ func structNamespaceToJSON(fe validator.FieldError, root reflect.Type) string {
 	if current.Kind() == reflect.Ptr {
 		current = current.Elem()
 	}
-	out := make([]string, 0, len(parts)-1)
+	out := make([]string, 0, len(parts)-1) //nomutant:arithmetic-base capacity hint only; output is identical
 	for i := 1; i < len(parts); i++ {
 		if current.Kind() != reflect.Struct {
 			break

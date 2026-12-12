@@ -154,7 +154,7 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, input UpdateInput) (
 		}
 		existing.Status = status
 	}
-	if len(input.SettingsJSON) > 0 {
+	if len(input.SettingsJSON) > 0 { //nomutant:conditionals-boundary MergeSettings on empty JSON only runs prepareSettings, which Update runs again below
 		merged, err := MergeSettings(existing.Settings, input.SettingsJSON)
 		if err != nil {
 			return Application{}, err
