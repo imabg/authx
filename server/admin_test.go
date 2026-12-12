@@ -9,6 +9,7 @@ import (
 
 	"github.com/imabg/authx/internal/app"
 	appmock "github.com/imabg/authx/internal/app/mock"
+	"github.com/imabg/authx/internal/httpx"
 	"github.com/imabg/authx/internal/users"
 	usersmock "github.com/imabg/authx/internal/users/mock"
 	"github.com/imabg/authx/pkg/config"
@@ -283,6 +284,64 @@ func TestHandleAdminUpdateUser(t *testing.T) {
 	rr := httptest.NewRecorder()
 	srv.Router.ServeHTTP(rr, req)
 	if rr.Code != http.StatusOK {
+		t.Fatalf("status = %d body = %s", rr.Code, rr.Body.String())
+	}
+	var got users.User
+	if err := json.Unmarshal(rr.Body.Bytes(), &got); err != nil {
+		t.Fatalf("decode body: %v", err)
+	}
+	if got.ID != id || got.FirstName != "Grace" || got.LastName != "Lovelace" || got.Email != existing.Email {
+		t.Fatalf("response user = %+v", got)
+	}
+}
+
+func TestHandleAdminUpdateUserValidation(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	usersRepo := usersmock.NewMockIUserRepository(ctrl)
+	id := uuid.MustParse("ffffffff-ffff-ffff-ffff-ffffffffffff")
+	existing := users.User{ID: id, FirstName: "Ada", LastName: "Lovelace", Email: "[EMAIL]", Status: users.StatusActive}
+	usersRepo.EXPECT().GetByID(gomock.Any(), id).Return(existing, nil)
+
+	cfg := config.ApplicationConfig{}
+	cfg.AdminAPIKey = "dev-admin-key"
+	srv := &Server{users: users.NewService(usersRepo), Config: cfg}
+	srv.setupRouter()
+
+	body := `{"first_name":"` + strings.Repeat("a", 26) + `"}`
+	req := httptest.NewRequest(http.MethodPatch, "/api/v1/admin/users/"+id.String(), strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Authx-Admin-Key", "dev-admin-key")
+	rr := httptest.NewRecorder()
+	srv.Router.ServeHTTP(rr, req)
+	if rr.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d body = %s", rr.Code, rr.Body.String())
+	}
+	var parsed httpx.ErrorBody
+	if err := json.Unmarshal(rr.Body.Bytes(), &parsed); err != nil {
+		t.Fatalf("decode body: %v", err)
+	}
+	if parsed.Code != "validation_error" {
+		t.Fatalf("code = %q", parsed.Code)
+	}
+}
+
+func TestHandleAdminUpdateUserNotFound(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	usersRepo := usersmock.NewMockIUserRepository(ctrl)
+	id := uuid.MustParse("eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee")
+	usersRepo.EXPECT().GetByID(gomock.Any(), id).Return(users.User{}, users.ErrNotFound)
+
+	cfg := config.ApplicationConfig{}
+	cfg.AdminAPIKey = "dev-admin-key"
+	srv := &Server{users: users.NewService(usersRepo), Config: cfg}
+	srv.setupRouter()
+
+	req := httptest.NewRequest(http.MethodPatch, "/api/v1/admin/users/"+id.String(), strings.NewReader(`{"first_name":"Grace"}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Authx-Admin-Key", "dev-admin-key")
+	rr := httptest.NewRecorder()
+	srv.Router.ServeHTTP(rr, req)
+	if rr.Code != http.StatusNotFound {
 		t.Fatalf("status = %d body = %s", rr.Code, rr.Body.String())
 	}
 }
